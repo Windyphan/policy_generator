@@ -176,7 +176,10 @@ export default function WebsiteSummary({ website }: WebsiteSummaryProps) {
             <div>
               <p className="text-sm text-gray-600">Last Scan</p>
               <p className="text-2xl font-bold text-gray-900">
-                {Math.floor((new Date().getTime() - new Date(website.lastScan).getTime()) / (1000 * 60 * 60 * 24))}d
+                {website.lastScan
+                  ? Math.floor((new Date().getTime() - new Date(website.lastScan).getTime()) / (1000 * 60 * 60 * 24))
+                  : 'N/A'
+                }d
               </p>
             </div>
             <ClockIcon className="w-8 h-8 text-gray-400" />

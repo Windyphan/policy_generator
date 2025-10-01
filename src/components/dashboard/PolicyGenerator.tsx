@@ -12,7 +12,10 @@ import {
   GlobeAltIcon,
   CreditCardIcon,
   ChartBarIcon,
-  EnvelopeIcon
+  EnvelopeIcon,
+  BuildingOfficeIcon,
+  UserGroupIcon,
+  Cog6ToothIcon
 } from '@heroicons/react/24/outline'
 import { Website, PolicyFormData } from '@/types'
 
@@ -23,6 +26,7 @@ interface PolicyGeneratorProps {
 export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
   const [currentStep, setCurrentStep] = useState(1)
   const [isGenerating, setIsGenerating] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const [generatedPolicies, setGeneratedPolicies] = useState<{
     privacyPolicy: string
     termsOfService: string
@@ -77,25 +81,52 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
   const generatePolicies = async () => {
     setIsGenerating(true)
 
-    // Simulate API call delay
-    await new Promise(resolve => setTimeout(resolve, 3000))
+    try {
+      const response = await fetch('/api/policies/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ websiteId: website.id, formData })
+      })
 
-    // Generate comprehensive policies based on form data
-    const privacyPolicy = generatePrivacyPolicy(formData)
-    const termsOfService = generateTermsOfService(formData)
-    const cookiePolicy = generateCookiePolicy(formData)
+      if (!response.ok) throw new Error('Failed to generate policies')
 
-    setGeneratedPolicies({
-      privacyPolicy,
-      termsOfService,
-      cookiePolicy
-    })
+      const result = await response.json()
+      setGeneratedPolicies(result.policies)
+    } catch (error) {
+      console.error('Error generating policies:', error)
+    }
 
     setIsGenerating(false)
   }
 
+  const savePolicies = async () => {
+    if (!generatedPolicies) return
+
+    setIsSaving(true)
+
+    try {
+      const response = await fetch('/api/policies/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          websiteId: website.id,
+          policies: generatedPolicies,
+          formData
+        })
+      })
+
+      if (!response.ok) throw new Error('Failed to save policies')
+
+      // Show success message or redirect
+    } catch (error) {
+      console.error('Error saving policies:', error)
+    }
+
+    setIsSaving(false)
+  }
+
   const downloadPolicy = (policy: string, filename: string) => {
-    const blob = new Blob([policy], { type: 'text/plain' })
+    const blob = new Blob([policy], { type: 'text/html' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -113,7 +144,7 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
           <div className="space-y-6">
             <div className="text-center mb-8">
               <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-100 rounded-full mb-4">
-                <GlobeAltIcon className="w-8 h-8 text-blue-600" />
+                <BuildingOfficeIcon className="w-8 h-8 text-blue-600" />
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">Company Information</h3>
               <p className="text-gray-600">Tell us about your business to personalize your policies</p>
@@ -163,14 +194,15 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
 
               <div className="md:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Business Address
+                  Business Address *
                 </label>
                 <textarea
                   value={formData.businessAddress}
                   onChange={(e) => handleInputChange('businessAddress', e.target.value)}
-                  rows={3}
                   className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  placeholder="Enter your business address"
+                  rows={3}
+                  placeholder="123 Main St, City, State, ZIP Code, Country"
+                  required
                 />
               </div>
             </div>
@@ -182,82 +214,36 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
           <div className="space-y-6">
             <div className="text-center mb-8">
               <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-4">
-                <ShieldCheckIcon className="w-8 h-8 text-green-600" />
+                <UserGroupIcon className="w-8 h-8 text-green-600" />
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">Data Collection</h3>
-              <p className="text-gray-600">What types of data does your website collect?</p>
+              <p className="text-gray-600">What type of user data do you collect?</p>
             </div>
 
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {[
-                {
-                  key: 'userAccounts',
-                  icon: <GlobeAltIcon className="w-5 h-5" />,
-                  label: 'User Accounts',
-                  description: 'Users can create accounts and profiles on your website',
-                  question: 'Do you allow users to create accounts?'
-                },
-                {
-                  key: 'contactForms',
-                  icon: <EnvelopeIcon className="w-5 h-5" />,
-                  label: 'Contact Forms',
-                  description: 'Contact forms, support tickets, inquiries, feedback forms',
-                  question: 'Do you have contact forms or collect inquiries?'
-                },
-                {
-                  key: 'newsletter',
-                  icon: <EnvelopeIcon className="w-5 h-5" />,
-                  label: 'Newsletter Signups',
-                  description: 'Email subscriptions, marketing communications, updates',
-                  question: 'Do you collect emails for newsletters or marketing?'
-                },
-                {
-                  key: 'ecommerce',
-                  icon: <CreditCardIcon className="w-5 h-5" />,
-                  label: 'E-commerce',
-                  description: 'Online store, payments, order history, billing information',
-                  question: 'Do you sell products or services online?'
-                },
-                {
-                  key: 'analytics',
-                  icon: <ChartBarIcon className="w-5 h-5" />,
-                  label: 'Website Analytics',
-                  description: 'Usage tracking, performance monitoring, visitor behavior',
-                  question: 'Do you use analytics tools to track website usage?'
-                }
-              ].map((item) => (
-                <div key={item.key} className="bg-gray-50 rounded-lg p-6 border-2 border-transparent hover:border-blue-200 transition-colors">
-                  <div className="flex items-start space-x-4">
-                    <div className="flex-shrink-0 mt-1">
-                      <div className="text-blue-600">
-                        {item.icon}
-                      </div>
-                    </div>
-                    <div className="flex-1">
-                      <h4 className="text-lg font-medium text-gray-900 mb-1">{item.question}</h4>
-                      <p className="text-sm text-gray-600 mb-3">{item.description}</p>
-                      <div className="flex space-x-4">
-                        <label className="flex items-center">
-                          <input
-                            type="radio"
-                            name={item.key}
-                            checked={formData[item.key as keyof PolicyFormData] === true}
-                            onChange={() => handleInputChange(item.key as keyof PolicyFormData, true)}
-                            className="text-blue-600 focus:ring-blue-500"
-                          />
-                          <span className="ml-2 text-sm font-medium text-gray-900">Yes</span>
-                        </label>
-                        <label className="flex items-center">
-                          <input
-                            type="radio"
-                            name={item.key}
-                            checked={formData[item.key as keyof PolicyFormData] === false}
-                            onChange={() => handleInputChange(item.key as keyof PolicyFormData, false)}
-                            className="text-blue-600 focus:ring-blue-500"
-                          />
-                          <span className="ml-2 text-sm font-medium text-gray-900">No</span>
-                        </label>
-                      </div>
+                { key: 'userAccounts', label: 'User Accounts & Registration', icon: UserGroupIcon, desc: 'Users can create accounts on your website' },
+                { key: 'contactForms', label: 'Contact Forms', icon: EnvelopeIcon, desc: 'You have contact forms that collect user information' },
+                { key: 'newsletter', label: 'Newsletter & Email Marketing', icon: EnvelopeIcon, desc: 'You collect emails for newsletters or marketing' },
+                { key: 'ecommerce', label: 'E-commerce & Payments', icon: CreditCardIcon, desc: 'You sell products or services online' },
+                { key: 'analytics', label: 'Website Analytics', icon: ChartBarIcon, desc: 'You use analytics tools to track user behavior' }
+              ].map(({ key, label, icon: Icon, desc }) => (
+                <div key={key} className="relative flex items-start p-4 border rounded-lg hover:bg-gray-50">
+                  <div className="flex items-center h-5">
+                    <input
+                      type="checkbox"
+                      checked={formData[key as keyof PolicyFormData] as boolean}
+                      onChange={(e) => handleInputChange(key as keyof PolicyFormData, e.target.checked)}
+                      className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    />
+                  </div>
+                  <div className="ml-3 flex items-start space-x-3">
+                    <Icon className="w-5 h-5 text-gray-400 mt-0.5" />
+                    <div>
+                      <label className="text-sm font-medium text-gray-900 cursor-pointer">
+                        {label}
+                      </label>
+                      <p className="text-xs text-gray-500 mt-1">{desc}</p>
                     </div>
                   </div>
                 </div>
@@ -271,32 +257,34 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
           <div className="space-y-6">
             <div className="text-center mb-8">
               <div className="inline-flex items-center justify-center w-16 h-16 bg-purple-100 rounded-full mb-4">
-                <DocumentTextIcon className="w-8 h-8 text-purple-600" />
+                <Cog6ToothIcon className="w-8 h-8 text-purple-600" />
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">Third-Party Services</h3>
-              <p className="text-gray-600">Which external services do you integrate with?</p>
+              <p className="text-gray-600">Which external services do you use?</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {[
-                { key: 'googleAnalytics', label: 'Google Analytics', description: 'Website traffic and user behavior tracking' },
-                { key: 'facebookPixel', label: 'Facebook Pixel', description: 'Social media advertising and tracking' },
-                { key: 'stripe', label: 'Stripe', description: 'Payment processing for online transactions' },
-                { key: 'mailchimp', label: 'Mailchimp', description: 'Email marketing and newsletter management' },
-                { key: 'hubspot', label: 'HubSpot', description: 'CRM, marketing automation, and sales tools' }
-              ].map((service) => (
-                <div key={service.key} className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
-                  <div className="flex items-start space-x-3">
+                { key: 'googleAnalytics', label: 'Google Analytics', desc: 'Website analytics and tracking' },
+                { key: 'facebookPixel', label: 'Facebook Pixel', desc: 'Facebook advertising and tracking' },
+                { key: 'stripe', label: 'Stripe', desc: 'Payment processing' },
+                { key: 'mailchimp', label: 'Mailchimp', desc: 'Email marketing automation' },
+                { key: 'hubspot', label: 'HubSpot', desc: 'CRM and marketing automation' }
+              ].map(({ key, label, desc }) => (
+                <div key={key} className="relative flex items-start p-4 border rounded-lg hover:bg-gray-50">
+                  <div className="flex items-center h-5">
                     <input
                       type="checkbox"
-                      checked={formData[service.key as keyof PolicyFormData] as boolean}
-                      onChange={(e) => handleInputChange(service.key as keyof PolicyFormData, e.target.checked)}
-                      className="mt-1 text-blue-600 focus:ring-blue-500 rounded"
+                      checked={formData[key as keyof PolicyFormData] as boolean}
+                      onChange={(e) => handleInputChange(key as keyof PolicyFormData, e.target.checked)}
+                      className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                     />
-                    <div className="flex-1">
-                      <h4 className="font-medium text-gray-900">{service.label}</h4>
-                      <p className="text-sm text-gray-600 mt-1">{service.description}</p>
-                    </div>
+                  </div>
+                  <div className="ml-3">
+                    <label className="text-sm font-medium text-gray-900 cursor-pointer">
+                      {label}
+                    </label>
+                    <p className="text-xs text-gray-500 mt-1">{desc}</p>
                   </div>
                 </div>
               ))}
@@ -311,45 +299,26 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
               <div className="inline-flex items-center justify-center w-16 h-16 bg-orange-100 rounded-full mb-4">
                 <ShieldCheckIcon className="w-8 h-8 text-orange-600" />
               </div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-2">Legal Requirements</h3>
-              <p className="text-gray-600">Final details to ensure compliance</p>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">Legal Preferences</h3>
+              <p className="text-gray-600">Configure compliance and legal options</p>
             </div>
 
             <div className="space-y-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Primary Jurisdiction
+                  Primary Jurisdiction *
                 </label>
                 <select
                   value={formData.jurisdiction}
                   onChange={(e) => handleInputChange('jurisdiction', e.target.value)}
                   className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                 >
-                  <option value="US">United States (CCPA, CPRA)</option>
+                  <option value="US">United States (CCPA)</option>
                   <option value="EU">European Union (GDPR)</option>
                   <option value="UK">United Kingdom (UK GDPR)</option>
                   <option value="CA">Canada (PIPEDA)</option>
                   <option value="AU">Australia (Privacy Act)</option>
-                  <option value="BR">Brazil (LGPD)</option>
                 </select>
-              </div>
-
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <div className="flex items-start space-x-3">
-                  <input
-                    type="checkbox"
-                    checked={formData.childrenData}
-                    onChange={(e) => handleInputChange('childrenData', e.target.checked)}
-                    className="mt-1 text-blue-600 focus:ring-blue-500 rounded"
-                  />
-                  <div className="flex-1">
-                    <h4 className="font-medium text-gray-900">Children's Data</h4>
-                    <p className="text-sm text-gray-700 mt-1">
-                      Do you knowingly collect personal information from children under 13 (or 16 in EU)?
-                      This requires special handling under COPPA/GDPR.
-                    </p>
-                  </div>
-                </div>
               </div>
 
               <div>
@@ -361,15 +330,31 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
                   onChange={(e) => handleInputChange('dataRetention', e.target.value)}
                   className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                 >
+                  <option value="6-months">6 Months</option>
                   <option value="1-year">1 Year</option>
                   <option value="2-years">2 Years</option>
                   <option value="3-years">3 Years</option>
-                  <option value="5-years">5 Years</option>
-                  <option value="as-needed">As Long As Necessary</option>
+                  <option value="indefinite">Indefinite (until deletion request)</option>
                 </select>
-                <p className="text-sm text-gray-600 mt-1">
-                  How long do you retain user data after account deletion or service termination?
-                </p>
+              </div>
+
+              <div className="flex items-start p-4 border rounded-lg">
+                <div className="flex items-center h-5">
+                  <input
+                    type="checkbox"
+                    checked={formData.childrenData}
+                    onChange={(e) => handleInputChange('childrenData', e.target.checked)}
+                    className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                  />
+                </div>
+                <div className="ml-3">
+                  <label className="text-sm font-medium text-gray-900 cursor-pointer">
+                    Children's Data Collection
+                  </label>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Your website knowingly collects data from children under 13 (COPPA compliance required)
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -384,81 +369,105 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
     return (
       <div className="space-y-6">
         <div className="text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-4">
-            <CheckCircleIcon className="w-8 h-8 text-green-600" />
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Policies Generated Successfully!</h2>
-          <p className="text-gray-600">Your custom policies are ready for download and implementation.</p>
+          <CheckCircleIcon className="w-16 h-16 text-green-500 mx-auto mb-4" />
+          <h3 className="text-xl font-semibold text-gray-900 mb-2">Policies Generated Successfully!</h3>
+          <p className="text-gray-600">Review your generated policies below and save them when ready.</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-6">
           {[
-            { name: 'Privacy Policy', content: generatedPolicies.privacyPolicy, filename: 'privacy-policy.txt' },
-            { name: 'Terms of Service', content: generatedPolicies.termsOfService, filename: 'terms-of-service.txt' },
-            { name: 'Cookie Policy', content: generatedPolicies.cookiePolicy, filename: 'cookie-policy.txt' }
-          ].map((policy) => (
-            <div key={policy.name} className="bg-white border border-gray-200 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">{policy.name}</h3>
-              <div className="bg-gray-50 rounded-md p-4 max-h-48 overflow-y-auto text-sm text-gray-700 mb-4">
-                {policy.content.substring(0, 200)}...
+            { key: 'privacyPolicy', title: 'Privacy Policy', content: generatedPolicies.privacyPolicy },
+            { key: 'cookiePolicy', title: 'Cookie Policy', content: generatedPolicies.cookiePolicy },
+            { key: 'termsOfService', title: 'Terms of Service', content: generatedPolicies.termsOfService }
+          ].map(({ key, title, content }) => (
+            <div key={key} className="bg-white border rounded-lg">
+              <div className="px-6 py-4 border-b flex items-center justify-between">
+                <h4 className="text-lg font-medium text-gray-900">{title}</h4>
+                <button
+                  onClick={() => downloadPolicy(content, `${title.toLowerCase().replace(/\s+/g, '-')}.html`)}
+                  className="btn-secondary flex items-center text-sm"
+                >
+                  <DocumentArrowDownIcon className="w-4 h-4 mr-2" />
+                  Download
+                </button>
               </div>
-              <button
-                onClick={() => downloadPolicy(policy.content, policy.filename)}
-                className="w-full btn-primary flex items-center justify-center"
-              >
-                <DocumentArrowDownIcon className="w-4 h-4 mr-2" />
-                Download {policy.name}
-              </button>
+              <div className="p-6">
+                <div
+                  className="prose max-w-none text-sm text-gray-700 max-h-64 overflow-y-auto"
+                  dangerouslySetInnerHTML={{ __html: content }}
+                />
+              </div>
             </div>
           ))}
         </div>
 
-        <div className="text-center">
+        <div className="flex justify-center">
           <button
-            onClick={() => {
-              setGeneratedPolicies(null)
-              setCurrentStep(1)
-            }}
-            className="btn-secondary"
+            onClick={savePolicies}
+            disabled={isSaving}
+            className="btn-primary disabled:opacity-50"
           >
-            Generate New Policies
+            {isSaving ? 'Saving...' : 'Save All Policies'}
           </button>
         </div>
       </div>
     )
   }
 
+  const canProceed = () => {
+    switch (currentStep) {
+      case 1:
+        return formData.companyName && formData.contactEmail && formData.businessAddress
+      case 2:
+      case 3:
+      case 4:
+        return true
+      default:
+        return false
+    }
+  }
+
   return (
     <div className="max-w-4xl mx-auto">
-      {/* Progress Bar */}
+      {/* Progress Steps */}
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <span className="text-sm font-medium text-gray-700">Step {currentStep} of {totalSteps}</span>
-          <span className="text-sm text-gray-500">{Math.round((currentStep / totalSteps) * 100)}% Complete</span>
+        <div className="flex items-center justify-between">
+          {[1, 2, 3, 4].map((step) => (
+            <div key={step} className="flex items-center">
+              <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${
+                step < currentStep ? 'bg-green-500 text-white' :
+                step === currentStep ? 'bg-blue-500 text-white' :
+                'bg-gray-200 text-gray-600'
+              }`}>
+                {step < currentStep ? '✓' : step}
+              </div>
+              {step < 4 && (
+                <div className={`flex-1 h-1 mx-4 ${
+                  step < currentStep ? 'bg-green-500' : 'bg-gray-200'
+                }`} />
+              )}
+            </div>
+          ))}
         </div>
-        <div className="w-full bg-gray-200 rounded-full h-2">
-          <div
-            className="bg-blue-600 h-2 rounded-full transition-all duration-300 ease-in-out"
-            style={{ width: `${(currentStep / totalSteps) * 100}%` }}
-          />
+        <div className="flex justify-between mt-2 text-xs text-gray-500">
+          <span>Company Info</span>
+          <span>Data Collection</span>
+          <span>Third-Party Services</span>
+          <span>Legal Options</span>
         </div>
       </div>
 
-      {/* Step Content */}
-      <div className="bg-white rounded-lg border border-gray-200 p-8">
+      {/* Form Content */}
+      <div className="bg-white rounded-lg border p-8 mb-6">
         {renderStep()}
       </div>
 
       {/* Navigation */}
-      <div className="flex items-center justify-between mt-8">
+      <div className="flex justify-between">
         <button
           onClick={prevStep}
           disabled={currentStep === 1}
-          className={`flex items-center px-4 py-2 rounded-md ${
-            currentStep === 1
-              ? 'text-gray-400 cursor-not-allowed'
-              : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'
-          }`}
+          className="btn-secondary disabled:opacity-50 flex items-center"
         >
           <ArrowLeftIcon className="w-4 h-4 mr-2" />
           Previous
@@ -467,13 +476,13 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
         {currentStep === totalSteps ? (
           <button
             onClick={generatePolicies}
-            disabled={isGenerating || !formData.companyName || !formData.contactEmail}
-            className="btn-primary flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={!canProceed() || isGenerating}
+            className="btn-primary disabled:opacity-50 flex items-center"
           >
             {isGenerating ? (
               <>
                 <ClockIcon className="w-4 h-4 mr-2 animate-spin" />
-                Generating Policies...
+                Generating...
               </>
             ) : (
               <>
@@ -485,8 +494,8 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
         ) : (
           <button
             onClick={nextStep}
-            disabled={currentStep === 1 && (!formData.companyName || !formData.contactEmail)}
-            className="btn-primary flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={!canProceed()}
+            className="btn-primary disabled:opacity-50 flex items-center"
           >
             Next
             <ArrowRightIcon className="w-4 h-4 ml-2" />
@@ -497,188 +506,3 @@ export default function PolicyGenerator({ website }: PolicyGeneratorProps) {
   )
 }
 
-// Policy generation functions
-function generatePrivacyPolicy(data: PolicyFormData): string {
-  const currentDate = new Date().toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  })
-
-  return `PRIVACY POLICY
-
-Last updated: ${currentDate}
-
-This Privacy Policy describes how ${data.companyName} ("we," "us," or "our") collects, uses, and protects your personal information when you use our website.
-
-1. INFORMATION WE COLLECT
-
-${data.userAccounts ? '• Account Information: When you create an account, we collect your name, email address, and password.' : ''}
-${data.contactForms ? '• Contact Information: When you contact us, we collect your name, email, and message content.' : ''}
-${data.newsletter ? '• Email Subscriptions: We collect your email address when you subscribe to our newsletter.' : ''}
-${data.ecommerce ? '• Payment Information: We collect billing information and payment details for transactions.' : ''}
-${data.analytics ? '• Usage Data: We automatically collect information about how you interact with our website.' : ''}
-
-2. HOW WE USE YOUR INFORMATION
-
-We use the collected information to:
-• Provide and maintain our service
-• Process transactions and send confirmations
-${data.newsletter ? '• Send you newsletters and marketing communications' : ''}
-• Respond to your comments and questions
-• Improve our website and services
-• Comply with legal obligations
-
-3. THIRD-PARTY SERVICES
-
-${data.googleAnalytics ? '• Google Analytics: We use Google Analytics to analyze website traffic and user behavior.' : ''}
-${data.facebookPixel ? '• Facebook Pixel: We use Facebook Pixel for advertising and tracking purposes.' : ''}
-${data.stripe ? '• Stripe: We use Stripe for secure payment processing.' : ''}
-${data.mailchimp ? '• Mailchimp: We use Mailchimp for email marketing and newsletter management.' : ''}
-${data.hubspot ? '• HubSpot: We use HubSpot for customer relationship management and marketing automation.' : ''}
-
-4. DATA RETENTION
-
-We retain your personal information for ${data.dataRetention.replace('-', ' ')} or as long as necessary to fulfill the purposes outlined in this Privacy Policy.
-
-${data.childrenData ? '5. CHILDREN\'S PRIVACY\n\nWe knowingly collect personal information from children under 13 (or 16 in the EU). We take special care to protect children\'s privacy and comply with applicable laws including COPPA and GDPR.' : '5. CHILDREN\'S PRIVACY\n\nWe do not knowingly collect personal information from children under 13 (or 16 in the EU).'}
-
-6. YOUR RIGHTS
-
-${data.jurisdiction === 'EU' || data.jurisdiction === 'UK' ? 'Under GDPR, you have the right to access, update, delete, and port your personal data. You also have the right to object to processing and withdraw consent.' : ''}
-${data.jurisdiction === 'US' ? 'Under CCPA, California residents have the right to know what personal information is collected, delete personal information, and opt-out of the sale of personal information.' : ''}
-
-7. CONTACT US
-
-If you have any questions about this Privacy Policy, please contact us at:
-Email: ${data.contactEmail}
-${data.phoneNumber ? `Phone: ${data.phoneNumber}` : ''}
-${data.businessAddress ? `Address: ${data.businessAddress}` : ''}
-
-This policy is effective as of ${currentDate} and will remain in effect except with respect to any changes in its provisions in the future.`
-}
-
-function generateTermsOfService(data: PolicyFormData): string {
-  const currentDate = new Date().toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  })
-
-  return `TERMS OF SERVICE
-
-Last updated: ${currentDate}
-
-Welcome to ${data.companyName}. These Terms of Service ("Terms") govern your use of our website and services.
-
-1. ACCEPTANCE OF TERMS
-
-By accessing and using our website, you accept and agree to be bound by the terms and provision of this agreement.
-
-2. DESCRIPTION OF SERVICE
-
-${data.companyName} provides privacy compliance tools and services including policy generation, cookie scanning, and consent management.
-
-${data.ecommerce ? '3. PURCHASES AND PAYMENTS\n\n• All purchases are subject to availability\n• Prices are subject to change without notice\n• Payment processing is handled securely through third-party providers\n• Refunds are subject to our refund policy' : ''}
-
-${data.userAccounts ? '4. USER ACCOUNTS\n\n• You are responsible for maintaining the confidentiality of your account\n• You agree to provide accurate and complete information\n• You are responsible for all activities under your account\n• We reserve the right to terminate accounts that violate these terms' : ''}
-
-5. ACCEPTABLE USE
-
-You agree not to:
-• Use the service for any unlawful purpose
-• Interfere with or disrupt the service
-• Attempt to gain unauthorized access to our systems
-• Upload malicious code or content
-• Violate any applicable laws or regulations
-
-6. INTELLECTUAL PROPERTY
-
-The service and its original content, features, and functionality are owned by ${data.companyName} and are protected by copyright, trademark, and other intellectual property laws.
-
-7. LIMITATION OF LIABILITY
-
-${data.companyName} shall not be liable for any indirect, incidental, special, or consequential damages resulting from your use of the service.
-
-8. GOVERNING LAW
-
-These Terms shall be governed by the laws of ${getJurisdictionLaw(data.jurisdiction)}.
-
-9. CONTACT INFORMATION
-
-For questions about these Terms, please contact us at:
-Email: ${data.contactEmail}
-${data.phoneNumber ? `Phone: ${data.phoneNumber}` : ''}
-${data.businessAddress ? `Address: ${data.businessAddress}` : ''}
-
-These terms are effective as of ${currentDate}.`
-}
-
-function generateCookiePolicy(data: PolicyFormData): string {
-  const currentDate = new Date().toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  })
-
-  return `COOKIE POLICY
-
-Last updated: ${currentDate}
-
-This Cookie Policy explains how ${data.companyName} uses cookies and similar technologies on our website.
-
-1. WHAT ARE COOKIES
-
-Cookies are small text files that are stored on your device when you visit our website. They help us provide you with a better experience and allow certain features to work properly.
-
-2. TYPES OF COOKIES WE USE
-
-ESSENTIAL COOKIES
-• These cookies are necessary for the website to function properly
-• They enable core functionality such as page navigation and access to secure areas
-
-${data.analytics ? 'ANALYTICS COOKIES\n• We use analytics cookies to understand how visitors interact with our website\n• This helps us improve our website and services' : ''}
-
-${data.googleAnalytics ? 'GOOGLE ANALYTICS\n• We use Google Analytics to collect information about website usage\n• This includes pages visited, time spent, and general location data' : ''}
-
-${data.facebookPixel ? 'MARKETING COOKIES\n• We use marketing cookies for advertising purposes\n• Facebook Pixel helps us show relevant ads on social media platforms' : ''}
-
-3. MANAGING COOKIES
-
-You can control cookies through your browser settings:
-• Most browsers allow you to delete or block cookies
-• You can set your browser to warn you before accepting cookies
-• Disabling cookies may affect website functionality
-
-${data.jurisdiction === 'EU' || data.jurisdiction === 'UK' ? '4. CONSENT\n\nUnder GDPR, we require your consent for non-essential cookies. You can withdraw your consent at any time through our cookie banner or by contacting us.' : ''}
-
-5. THIRD-PARTY COOKIES
-
-${data.googleAnalytics ? '• Google Analytics: Privacy Policy at https://policies.google.com/privacy' : ''}
-${data.facebookPixel ? '• Facebook: Privacy Policy at https://www.facebook.com/privacy/explanation' : ''}
-${data.stripe ? '• Stripe: Privacy Policy at https://stripe.com/privacy' : ''}
-
-6. UPDATES TO THIS POLICY
-
-We may update this Cookie Policy from time to time. We will notify you of any changes by posting the new policy on this page.
-
-7. CONTACT US
-
-If you have questions about our use of cookies, please contact us at:
-Email: ${data.contactEmail}
-${data.phoneNumber ? `Phone: ${data.phoneNumber}` : ''}
-
-This policy is effective as of ${currentDate}.`
-}
-
-function getJurisdictionLaw(jurisdiction: string): string {
-  switch (jurisdiction) {
-    case 'US': return 'the United States'
-    case 'EU': return 'the European Union'
-    case 'UK': return 'the United Kingdom'
-    case 'CA': return 'Canada'
-    case 'AU': return 'Australia'
-    case 'BR': return 'Brazil'
-    default: return 'the applicable jurisdiction'
-  }
-}

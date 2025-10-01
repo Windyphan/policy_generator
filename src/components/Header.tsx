@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { Bars3Icon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '@/components/AuthProvider'
+import NotificationCenter from '@/components/dashboard/NotificationCenter'
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -43,26 +44,28 @@ export default function Header() {
           ))}
         </div>
 
-        <div className="hidden lg:flex lg:flex-1 lg:justify-end lg:gap-x-4">
+        <div className="hidden lg:flex lg:flex-1 lg:justify-end lg:items-center lg:space-x-4">
           {user ? (
             <>
-              <Link href="/dashboard" className="btn-secondary">
+              {/* Show NotificationCenter for logged-in users */}
+              <NotificationCenter />
+              <Link href="/dashboard" className="text-sm font-semibold leading-6 text-gray-900 hover:text-primary-600">
                 Dashboard
               </Link>
-              <div className="flex items-center space-x-3">
-                <span className="text-sm text-gray-700">Hi, {user.name}</span>
-                <button onClick={signOut} className="text-sm font-semibold leading-6 text-gray-900 hover:text-primary-600">
-                  Sign out
-                </button>
-              </div>
+              <button
+                onClick={signOut}
+                className="text-sm font-semibold leading-6 text-gray-900 hover:text-primary-600"
+              >
+                Sign out
+              </button>
             </>
           ) : (
             <>
               <Link href="/signin" className="text-sm font-semibold leading-6 text-gray-900 hover:text-primary-600">
-                Log in
+                Sign in
               </Link>
-              <Link href="/signup" className="btn-primary">
-                Get Started Free
+              <Link href="/signup" className="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500">
+                Get started
               </Link>
             </>
           )}
@@ -95,32 +98,40 @@ export default function Header() {
                       key={item.name}
                       href={item.href}
                       className="-mx-3 block rounded-lg px-3 py-2 text-base font-semibold leading-7 text-gray-900 hover:bg-gray-50"
-                      onClick={() => setMobileMenuOpen(false)}
                     >
                       {item.name}
                     </Link>
                   ))}
                 </div>
-                <div className="py-6 space-y-4">
+                <div className="py-6">
                   {user ? (
                     <>
-                      <Link href="/dashboard" className="btn-secondary block text-center">
+                      <Link
+                        href="/dashboard"
+                        className="-mx-3 block rounded-lg px-3 py-2.5 text-base font-semibold leading-7 text-gray-900 hover:bg-gray-50"
+                      >
                         Dashboard
                       </Link>
-                      <div className="text-center">
-                        <span className="text-sm text-gray-700 block mb-2">Hi, {user.name}</span>
-                        <button onClick={signOut} className="text-base font-semibold leading-7 text-gray-900 hover:text-primary-600">
-                          Sign out
-                        </button>
-                      </div>
+                      <button
+                        onClick={signOut}
+                        className="-mx-3 block rounded-lg px-3 py-2.5 text-base font-semibold leading-7 text-gray-900 hover:bg-gray-50"
+                      >
+                        Sign out
+                      </button>
                     </>
                   ) : (
                     <>
-                      <Link href="/signin" className="text-base font-semibold leading-7 text-gray-900 hover:text-primary-600 block w-full text-left">
-                        Log in
+                      <Link
+                        href="/signin"
+                        className="-mx-3 block rounded-lg px-3 py-2.5 text-base font-semibold leading-7 text-gray-900 hover:bg-gray-50"
+                      >
+                        Sign in
                       </Link>
-                      <Link href="/signup" className="btn-primary block w-full text-center">
-                        Get Started Free
+                      <Link
+                        href="/signup"
+                        className="-mx-3 block rounded-lg px-3 py-2.5 text-base font-semibold leading-7 text-gray-900 hover:bg-gray-50"
+                      >
+                        Get started
                       </Link>
                     </>
                   )}

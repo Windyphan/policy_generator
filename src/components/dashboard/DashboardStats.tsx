@@ -16,8 +16,10 @@ export default function DashboardStats({ websites }: DashboardStatsProps) {
   const compliantWebsites = websites.filter(w => w.status === 'compliant').length
   const needsReviewWebsites = websites.filter(w => w.status === 'needs-review').length
   const actionRequiredWebsites = websites.filter(w => w.status === 'action-required').length
-  const totalVisitors = websites.reduce((sum, w) => sum + w.visitors, 0)
-  const averageConsentRate = Math.round(websites.reduce((sum, w) => sum + w.consentRate, 0) / websites.length)
+  const totalVisitors = websites.reduce((sum, w) => sum + (w.visitors || 0), 0)
+  const averageConsentRate = websites.length > 0
+    ? Math.round(websites.reduce((sum, w) => sum + (w.consentRate || 0), 0) / websites.length)
+    : 0
 
   const stats = [
     {

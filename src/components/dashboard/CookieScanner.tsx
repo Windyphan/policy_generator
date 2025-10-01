@@ -3,481 +3,335 @@
 import { useState, useEffect } from 'react'
 import {
   MagnifyingGlassIcon,
-  PlusIcon,
   PencilIcon,
-  TrashIcon,
-  ArrowPathIcon,
-  FunnelIcon,
+  CheckIcon,
+  XMarkIcon,
   ExclamationTriangleIcon,
-  CheckCircleIcon,
-  ClockIcon,
   ShieldCheckIcon,
-  XCircleIcon
+  ChartBarIcon,
+  MegaphoneIcon,
+  Cog6ToothIcon
 } from '@heroicons/react/24/outline'
-import { Website, Cookie, ScanResult } from '@/types'
+import { Website, Cookie } from '@/types'
 
 interface CookieScannerProps {
   website: Website
 }
 
 export default function CookieScanner({ website }: CookieScannerProps) {
-  const [isScanning, setIsScanning] = useState(false)
-  const [selectedCategory, setSelectedCategory] = useState('all')
-  const [showAddCookie, setShowAddCookie] = useState(false)
-  const [scanProgress, setScanProgress] = useState(0)
-  const [scanResults, setScanResults] = useState<ScanResult | null>(null)
-  const [newCookie, setNewCookie] = useState<Cookie>({
-    name: '',
-    domain: website.url.replace('https://', '').replace('http://', ''),
-    category: 'necessary',
-    provider: '',
-    description: '',
-    duration: ''
+  const [cookies, setCookies] = useState<Cookie[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [editingCookie, setEditingCookie] = useState<string | null>(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [filterCategory, setFilterCategory] = useState<string>('all')
+
+  useEffect(() => {
+    loadCookies()
+  }, [website.id])
+
+  const loadCookies = async () => {
+    setIsLoading(true)
+    try {
+      const response = await fetch(`/api/cookies?websiteId=${website.id}`)
+      if (response.ok) {
+        const result = await response.json()
+        setCookies(result.cookies || [])
+      }
+    } catch (error) {
+      console.error('Error loading cookies:', error)
+    }
+    setIsLoading(false)
+  }
+
+  const updateCookieCategory = async (cookieId: string, newCategory: Cookie['category']) => {
+    try {
+      const response = await fetch(`/api/cookies/${cookieId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category: newCategory })
+      })
+
+      if (response.ok) {
+        setCookies(prev => prev.map(cookie =>
+          cookie.name === cookieId
+            ? { ...cookie, category: newCategory }
+            : cookie
+        ))
+        setEditingCookie(null)
+      }
+    } catch (error) {
+      console.error('Error updating cookie:', error)
+    }
+  }
+
+  const saveAllChanges = async () => {
+    setIsSaving(true)
+    try {
+      const response = await fetch('/api/cookies/bulk-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ websiteId: website.id, cookies })
+      })
+
+      if (response.ok) {
+        // Show success message
+      }
+    } catch (error) {
+      console.error('Error saving changes:', error)
+    }
+    setIsSaving(false)
+  }
+
+  const filteredCookies = cookies.filter(cookie => {
+    const matchesSearch = cookie.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         cookie.provider.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesCategory = filterCategory === 'all' || cookie.category === filterCategory
+    return matchesSearch && matchesCategory
   })
 
-  // Comprehensive cookie database with real-world examples
-  const [cookies, setCookies] = useState<Cookie[]>([
-    // Analytics cookies
-    {
-      name: '_ga',
-      domain: website.url.replace('https://', '').replace('http://', ''),
-      category: 'analytics',
-      provider: 'Google Analytics',
-      description: 'Used to distinguish users and sessions. The cookie is created when the JavaScript library executes.',
-      duration: '2 years'
-    },
-    {
-      name: '_gid',
-      domain: website.url.replace('https://', '').replace('http://', ''),
-      category: 'analytics',
-      provider: 'Google Analytics',
-      description: 'Used to distinguish users.',
-      duration: '24 hours'
-    },
-    {
-      name: '_gat',
-      domain: website.url.replace('https://', '').replace('http://', ''),
-      category: 'analytics',
-      provider: 'Google Analytics',
-      description: 'Used to throttle request rate.',
-      duration: '1 minute'
-    },
-    // Marketing cookies
-    {
-      name: '_fbp',
-      domain: website.url.replace('https://', '').replace('http://', ''),
-      category: 'marketing',
-      provider: 'Facebook',
-      description: 'Facebook Pixel cookie for conversion tracking, optimization and remarketing.',
-      duration: '3 months'
-    },
-    {
-      name: '_fbc',
-      domain: website.url.replace('https://', '').replace('http://', ''),
-      category: 'marketing',
-      provider: 'Facebook',
-      description: 'Facebook click identifier for conversion tracking.',
-      duration: '3 months'
-    },
-    // Functional cookies
-    {
-      name: 'PHPSESSID',
-      domain: website.url.replace('https://', '').replace('http://', ''),
-      category: 'necessary',
-      provider: 'Website',
-      description: 'Preserves user session state across page requests.',
-      duration: 'Session'
-    },
-    {
-      name: 'cookieconsent_status',
-      domain: website.url.replace('https://', '').replace('http://', ''),
-      category: 'necessary',
-      provider: 'Website',
-      description: 'Stores the user\'s cookie consent state.',
-      duration: '1 year'
-    }
-  ])
-
-  const scanWebsite = async () => {
-    setIsScanning(true)
-    setScanProgress(0)
-
-    // Simulate comprehensive scanning process
-    const steps = [
-      'Analyzing HTML structure...',
-      'Detecting JavaScript trackers...',
-      'Scanning for cookies...',
-      'Identifying third-party services...',
-      'Categorizing found cookies...',
-      'Generating compliance report...'
-    ]
-
-    for (let i = 0; i < steps.length; i++) {
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      setScanProgress(((i + 1) / steps.length) * 100)
-    }
-
-    // Simulate finding additional cookies
-    const discoveredCookies: Cookie[] = [
-      {
-        name: '__stripe_mid',
-        domain: website.url.replace('https://', '').replace('http://', ''),
-        category: 'functional',
-        provider: 'Stripe',
-        description: 'Fraud prevention and secure payment processing.',
-        duration: '1 year'
-      },
-      {
-        name: '_hjSessionUser_*',
-        domain: website.url.replace('https://', '').replace('http://', ''),
-        category: 'analytics',
-        provider: 'Hotjar',
-        description: 'Hotjar user tracking for heatmaps and session recordings.',
-        duration: '1 year'
-      },
-      {
-        name: 'intercom-session-*',
-        domain: website.url.replace('https://', '').replace('http://', ''),
-        category: 'functional',
-        provider: 'Intercom',
-        description: 'Customer support chat functionality.',
-        duration: '7 days'
-      }
-    ]
-
-    setCookies(prev => [...prev, ...discoveredCookies])
-
-    const result: ScanResult = {
-      websiteId: website.id,
-      cookies: [...cookies, ...discoveredCookies],
-      trackers: ['Google Analytics', 'Facebook Pixel', 'Stripe', 'Hotjar', 'Intercom'],
-      scanDate: new Date().toISOString(),
-      status: 'completed'
-    }
-
-    setScanResults(result)
-    setIsScanning(false)
-  }
-
-  const addCookie = () => {
-    if (newCookie.name && newCookie.provider) {
-      setCookies(prev => [...prev, { ...newCookie }])
-      setNewCookie({
-        name: '',
-        domain: website.url.replace('https://', '').replace('http://', ''),
-        category: 'necessary',
-        provider: '',
-        description: '',
-        duration: ''
-      })
-      setShowAddCookie(false)
-    }
-  }
-
-  const deleteCookie = (index: number) => {
-    setCookies(prev => prev.filter((_, i) => i !== index))
-  }
-
-  const filteredCookies = selectedCategory === 'all'
-    ? cookies
-    : cookies.filter(cookie => cookie.category === selectedCategory)
-
-  const cookieStats = {
-    total: cookies.length,
-    necessary: cookies.filter(c => c.category === 'necessary').length,
-    functional: cookies.filter(c => c.category === 'functional').length,
-    analytics: cookies.filter(c => c.category === 'analytics').length,
-    marketing: cookies.filter(c => c.category === 'marketing').length
-  }
-
-  const getCategoryColor = (category: string) => {
+  const getCategoryIcon = (category: Cookie['category']) => {
     switch (category) {
-      case 'necessary': return 'bg-green-100 text-green-800'
-      case 'functional': return 'bg-blue-100 text-blue-800'
-      case 'analytics': return 'bg-yellow-100 text-yellow-800'
-      case 'marketing': return 'bg-red-100 text-red-800'
-      default: return 'bg-gray-100 text-gray-800'
+      case 'necessary':
+        return <ShieldCheckIcon className="w-4 h-4 text-green-600" />
+      case 'analytics':
+        return <ChartBarIcon className="w-4 h-4 text-blue-600" />
+      case 'marketing':
+        return <MegaphoneIcon className="w-4 h-4 text-purple-600" />
+      case 'functional':
+        return <Cog6ToothIcon className="w-4 h-4 text-orange-600" />
+      default:
+        return <ExclamationTriangleIcon className="w-4 h-4 text-gray-600" />
     }
   }
 
-  const getComplianceStatus = () => {
-    const hasMarketing = cookieStats.marketing > 0
-    const hasAnalytics = cookieStats.analytics > 0
-
-    if (hasMarketing || hasAnalytics) {
-      return {
-        status: 'needs-consent',
-        message: 'Consent banner required for non-essential cookies',
-        color: 'text-yellow-600',
-        icon: ExclamationTriangleIcon
-      }
+  const getCategoryBadge = (category: Cookie['category']) => {
+    const colors = {
+      necessary: 'bg-green-100 text-green-800',
+      analytics: 'bg-blue-100 text-blue-800',
+      marketing: 'bg-purple-100 text-purple-800',
+      functional: 'bg-orange-100 text-orange-800'
     }
 
-    return {
-      status: 'compliant',
-      message: 'Only essential cookies detected',
-      color: 'text-green-600',
-      icon: CheckCircleIcon
-    }
+    return (
+      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${colors[category]}`}>
+        {getCategoryIcon(category)}
+        <span className="ml-1 capitalize">{category}</span>
+      </span>
+    )
   }
 
-  const compliance = getComplianceStatus()
+  const categoryStats = {
+    necessary: cookies.filter(c => c.category === 'necessary').length,
+    analytics: cookies.filter(c => c.category === 'analytics').length,
+    marketing: cookies.filter(c => c.category === 'marketing').length,
+    functional: cookies.filter(c => c.category === 'functional').length
+  }
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="animate-pulse">
+          <div className="h-8 bg-gray-200 rounded w-48 mb-4"></div>
+          <div className="space-y-3">
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="h-16 bg-gray-200 rounded"></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
-      {/* Scan Controls */}
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-semibold text-gray-900">Cookie Scanner</h2>
-          <div className="flex space-x-3">
-            <button
-              onClick={scanWebsite}
-              disabled={isScanning}
-              className="btn-primary flex items-center disabled:opacity-50"
-            >
-              {isScanning ? (
-                <>
-                  <ClockIcon className="w-4 h-4 mr-2 animate-spin" />
-                  Scanning...
-                </>
-              ) : (
-                <>
-                  <MagnifyingGlassIcon className="w-4 h-4 mr-2" />
-                  Scan Website
-                </>
-              )}
-            </button>
-            <button
-              onClick={() => setShowAddCookie(true)}
-              className="btn-secondary flex items-center"
-            >
-              <PlusIcon className="w-4 h-4 mr-2" />
-              Add Cookie
-            </button>
-          </div>
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-semibold text-gray-900">Cookie Scanner Results</h3>
+          <p className="text-sm text-gray-600">
+            Found {cookies.length} cookies on your website. Review and categorize them below.
+          </p>
         </div>
+        <button
+          onClick={saveAllChanges}
+          disabled={isSaving}
+          className="btn-primary disabled:opacity-50"
+        >
+          {isSaving ? 'Saving...' : 'Save Changes'}
+        </button>
+      </div>
 
-        {/* Scan Progress */}
-        {isScanning && (
-          <div className="mb-6">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-gray-600">Scanning progress</span>
-              <span className="text-sm font-medium text-gray-900">{Math.round(scanProgress)}%</span>
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        {[
+          { key: 'necessary', label: 'Necessary', count: categoryStats.necessary, color: 'green' },
+          { key: 'analytics', label: 'Analytics', count: categoryStats.analytics, color: 'blue' },
+          { key: 'marketing', label: 'Marketing', count: categoryStats.marketing, color: 'purple' },
+          { key: 'functional', label: 'Functional', count: categoryStats.functional, color: 'orange' }
+        ].map(({ key, label, count, color }) => (
+          <div key={key} className="bg-white border rounded-lg p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">{label}</p>
+                <p className="text-2xl font-bold text-gray-900">{count}</p>
+              </div>
+              {getCategoryIcon(key as Cookie['category'])}
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-2">
-              <div
-                className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                style={{ width: `${scanProgress}%` }}
+          </div>
+        ))}
+      </div>
+
+      {/* Filters */}
+      <div className="bg-white border rounded-lg p-4">
+        <div className="flex flex-col sm:flex-row gap-4">
+          <div className="flex-1">
+            <div className="relative">
+              <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search cookies..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
           </div>
-        )}
-
-        {/* Scan Results Summary */}
-        {scanResults && (
-          <div className="bg-gray-50 rounded-lg p-4 mb-6">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center">
-                <compliance.icon className={`w-5 h-5 mr-2 ${compliance.color}`} />
-                <span className="font-medium text-gray-900">Scan Complete</span>
-              </div>
-              <span className="text-sm text-gray-500">
-                {new Date(scanResults.scanDate).toLocaleDateString()}
-              </span>
-            </div>
-            <p className={`text-sm ${compliance.color} mb-3`}>{compliance.message}</p>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="text-center">
-                <div className="text-2xl font-bold text-gray-900">{scanResults.cookies.length}</div>
-                <div className="text-xs text-gray-600">Cookies Found</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-gray-900">{scanResults.trackers.length}</div>
-                <div className="text-xs text-gray-600">Trackers</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-yellow-600">{cookieStats.analytics + cookieStats.marketing}</div>
-                <div className="text-xs text-gray-600">Need Consent</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-green-600">{cookieStats.necessary + cookieStats.functional}</div>
-                <div className="text-xs text-gray-600">Essential</div>
-              </div>
-            </div>
+          <div>
+            <select
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+              className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="all">All Categories</option>
+              <option value="necessary">Necessary</option>
+              <option value="analytics">Analytics</option>
+              <option value="marketing">Marketing</option>
+              <option value="functional">Functional</option>
+            </select>
           </div>
-        )}
-      </div>
-
-      {/* Cookie Statistics */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <div className="bg-white rounded-lg border border-gray-200 p-4 text-center">
-          <div className="text-2xl font-bold text-gray-900">{cookieStats.total}</div>
-          <div className="text-sm text-gray-600">Total Cookies</div>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4 text-center">
-          <div className="text-2xl font-bold text-green-600">{cookieStats.necessary}</div>
-          <div className="text-sm text-gray-600">Necessary</div>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4 text-center">
-          <div className="text-2xl font-bold text-blue-600">{cookieStats.functional}</div>
-          <div className="text-sm text-gray-600">Functional</div>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4 text-center">
-          <div className="text-2xl font-bold text-yellow-600">{cookieStats.analytics}</div>
-          <div className="text-sm text-gray-600">Analytics</div>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4 text-center">
-          <div className="text-2xl font-bold text-red-600">{cookieStats.marketing}</div>
-          <div className="text-sm text-gray-600">Marketing</div>
         </div>
       </div>
 
-      {/* Cookie List */}
-      <div className="bg-white rounded-lg border border-gray-200">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-gray-900">Detected Cookies</h3>
-            <div className="flex items-center space-x-3">
-              <FunnelIcon className="w-4 h-4 text-gray-400" />
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="text-sm border border-gray-300 rounded-md px-3 py-1 focus:border-blue-500 focus:outline-none"
-              >
-                <option value="all">All Categories</option>
-                <option value="necessary">Necessary</option>
-                <option value="functional">Functional</option>
-                <option value="analytics">Analytics</option>
-                <option value="marketing">Marketing</option>
-              </select>
-            </div>
-          </div>
+      {/* Cookies Table */}
+      <div className="bg-white border rounded-lg overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Cookie Name
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Provider
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Category
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Duration
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {filteredCookies.map((cookie) => (
+                <tr key={cookie.name} className="hover:bg-gray-50">
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div>
+                      <div className="text-sm font-medium text-gray-900">{cookie.name}</div>
+                      <div className="text-sm text-gray-500">{cookie.domain}</div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="text-sm text-gray-900">{cookie.provider}</div>
+                    <div className="text-sm text-gray-500 max-w-xs truncate">{cookie.description}</div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    {editingCookie === cookie.name ? (
+                      <select
+                        value={cookie.category}
+                        onChange={(e) => updateCookieCategory(cookie.name, e.target.value as Cookie['category'])}
+                        className="text-sm border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        autoFocus
+                        onBlur={() => setEditingCookie(null)}
+                      >
+                        <option value="necessary">Necessary</option>
+                        <option value="analytics">Analytics</option>
+                        <option value="marketing">Marketing</option>
+                        <option value="functional">Functional</option>
+                      </select>
+                    ) : (
+                      getCategoryBadge(cookie.category)
+                    )}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {cookie.duration}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    {editingCookie === cookie.name ? (
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => setEditingCookie(null)}
+                          className="text-green-600 hover:text-green-900"
+                        >
+                          <CheckIcon className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setEditingCookie(null)}
+                          className="text-gray-400 hover:text-gray-600"
+                        >
+                          <XMarkIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setEditingCookie(cookie.name)}
+                        className="text-blue-600 hover:text-blue-900"
+                      >
+                        <PencilIcon className="w-4 h-4" />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-
-        <div className="divide-y divide-gray-200">
-          {filteredCookies.map((cookie, index) => (
-            <div key={index} className="p-6 hover:bg-gray-50">
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <div className="flex items-center space-x-3 mb-2">
-                    <h4 className="font-medium text-gray-900">{cookie.name}</h4>
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getCategoryColor(cookie.category)}`}>
-                      {cookie.category}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-600">
-                    <div>
-                      <span className="font-medium">Domain:</span> {cookie.domain}
-                    </div>
-                    <div>
-                      <span className="font-medium">Provider:</span> {cookie.provider}
-                    </div>
-                    <div>
-                      <span className="font-medium">Duration:</span> {cookie.duration}
-                    </div>
-                  </div>
-                  <p className="mt-2 text-sm text-gray-700">{cookie.description}</p>
-                </div>
-                <div className="flex items-center space-x-2 ml-4">
-                  <button
-                    onClick={() => deleteCookie(index)}
-                    className="text-gray-400 hover:text-red-600 transition-colors"
-                  >
-                    <TrashIcon className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {filteredCookies.length === 0 && (
-          <div className="p-8 text-center text-gray-500">
-            <MagnifyingGlassIcon className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-            <p>No cookies found in this category.</p>
-            <p className="text-sm mt-1">Try running a scan or select a different category.</p>
-          </div>
-        )}
       </div>
 
-      {/* Add Cookie Modal */}
-      {showAddCookie && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Add New Cookie</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Cookie Name *</label>
-                <input
-                  type="text"
-                  value={newCookie.name}
-                  onChange={(e) => setNewCookie(prev => ({ ...prev, name: e.target.value }))}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none"
-                  placeholder="e.g., _ga"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Provider *</label>
-                <input
-                  type="text"
-                  value={newCookie.provider}
-                  onChange={(e) => setNewCookie(prev => ({ ...prev, provider: e.target.value }))}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none"
-                  placeholder="e.g., Google Analytics"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                <select
-                  value={newCookie.category}
-                  onChange={(e) => setNewCookie(prev => ({ ...prev, category: e.target.value as Cookie['category'] }))}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none"
-                >
-                  <option value="necessary">Necessary</option>
-                  <option value="functional">Functional</option>
-                  <option value="analytics">Analytics</option>
-                  <option value="marketing">Marketing</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Duration</label>
-                <input
-                  type="text"
-                  value={newCookie.duration}
-                  onChange={(e) => setNewCookie(prev => ({ ...prev, duration: e.target.value }))}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none"
-                  placeholder="e.g., 2 years, Session"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                <textarea
-                  value={newCookie.description}
-                  onChange={(e) => setNewCookie(prev => ({ ...prev, description: e.target.value }))}
-                  rows={3}
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none"
-                  placeholder="Describe what this cookie does..."
-                />
-              </div>
-            </div>
-            <div className="flex items-center justify-end space-x-3 mt-6">
-              <button
-                onClick={() => setShowAddCookie(false)}
-                className="btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={addCookie}
-                disabled={!newCookie.name || !newCookie.provider}
-                className="btn-primary disabled:opacity-50"
-              >
-                Add Cookie
-              </button>
-            </div>
-          </div>
+      {filteredCookies.length === 0 && (
+        <div className="text-center py-12">
+          <MagnifyingGlassIcon className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No cookies found</h3>
+          <p className="text-gray-600">
+            {searchTerm || filterCategory !== 'all'
+              ? 'No cookies match your search criteria.'
+              : 'No cookies were detected during the scan.'}
+          </p>
         </div>
       )}
+
+      {/* Cookie Information */}
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <h4 className="text-sm font-medium text-blue-900 mb-2">Cookie Categories Explained</h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-blue-800">
+          <div>
+            <strong>Necessary:</strong> Essential for website functionality
+          </div>
+          <div>
+            <strong>Analytics:</strong> Help understand website usage
+          </div>
+          <div>
+            <strong>Marketing:</strong> Used for advertising and tracking
+          </div>
+          <div>
+            <strong>Functional:</strong> Enhance user experience features
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
